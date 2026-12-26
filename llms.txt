@@ -1,0 +1,39 @@
+# MySQL Router Prometheus Exporter
+
+> Python-Script, das die Metriken aus der REST API von MySQL Router liest und per HTTP PUT an ein Prometheus Pushgateway schickt.
+
+`exporter.py` fragt Router-Status, Routen (Health, Verbindungen, Bytes, Ziele) und den Metadata-Cache ab, formatiert alles im Prometheus-Textformat und pusht es nach `/metrics/job/{job}/instance/{instance}`. Das Script kommt ohne Fremdpakete aus (nur Python-Standardbibliothek) und läuft als Endlosschleife oder mit `SCRAPE_INTERVAL=0` einmalig, etwa per Cron. Ist der Router nicht erreichbar, pusht es nur `mysql_router_up 0`. `exporter_27.py` ist dieselbe Logik für Python 2.7.9 und neuer.
+
+Start mit `ROUTER_PASSWORD=<passwort> PUSHGATEWAY_URL=http://<host>:9091 uv run python exporter.py`. Voraussetzungen: MySQL Router mit aktivierter REST API und dateibasiertem Auth-Backend (`backend=file`, Benutzer per `mysqlrouter_passwd` angelegt), ein erreichbares Pushgateway und Python 3. `exporter.py` importiert `datetime.UTC` und braucht damit mindestens Python 3.11, das Projekt selbst ist auf Python 3.14 gesetzt. Tests laufen mit `uv run pytest`.
+
+## Befehle
+
+- `uv run python exporter.py`: Daemon-Loop, Intervall aus `SCRAPE_INTERVAL` (im Code Standard `60` Sekunden)
+- `SCRAPE_INTERVAL=0 uv run python exporter.py`: einmal scrapen und pushen, Exit-Code `0` bei Erfolg, `1` wenn der Push fehlschlug
+- `./crontab.sh install`: minütlichen Cron-Job im One-Shot-Modus eintragen (Standard ohne Argument, idempotent), Log nach `LOG_FILE`
+- `./crontab.sh remove`: Cron-Job entfernen
+- `./crontab.sh run`: Exporter einmal sofort mit denselben Variablen wie der Cron-Job ausführen
+
+Umgebungsvariablen von `exporter.py` mit den Standardwerten aus dem Code:
+
+- `ROUTER_URL` (`https://127.0.0.1:8443`), `ROUTER_USER` (`prometheus`), `ROUTER_PASSWORD` (`geheim`)
+- `ROUTER_TLS_VERIFY` (`false`): Router-Zertifikat prüfen
+- `PUSHGATEWAY_URL` (`http://gmk.lan:9091`), `PUSHGATEWAY_JOB` (`mysql_router`), `PUSHGATEWAY_INSTANCE` (Hostname)
+- `PUSHGATEWAY_USER`, `PUSHGATEWAY_PASSWORD`: optionale Basic Auth für das Pushgateway
+- `SCRAPE_INTERVAL` (`60`): Sekunden zwischen zwei Durchläufen, `0` für One-Shot
+- `LOG_LEVEL` (`INFO`)
+
+## Dokumentation
+
+- [README](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/README.md): REST-API-User anlegen, Konfiguration, Ausführung als Loop, One-Shot, Docker oder Cron, Metrikliste, Fehlerverhalten
+
+## Dashboards
+
+- [mysql-router-overview.json](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/dashboards/mysql-router-overview.json): Grafana-Dashboard mit der Übersicht über den Router
+- [mysql-router-routes.json](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/dashboards/mysql-router-routes.json): Grafana-Dashboard mit Details pro Route
+
+## Optional
+
+- [exporter.py](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/exporter.py): Exporter für Python 3 in einer Datei
+- [exporter_27.py](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/exporter_27.py): Variante für Python 2.7.9 und neuer
+- [crontab.sh](https://github.com/wlanboy/mysqlrouter_metriccollector/blob/main/crontab.sh): Cron-Job einrichten, entfernen oder einmal ausführen

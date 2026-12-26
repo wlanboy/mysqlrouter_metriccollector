@@ -80,16 +80,15 @@ Erwartete Antwort:
 }
 ```
 
-> Vollständige Anleitung für RPM/DEB-Installationen: [router.md](router.md)
-
 ---
 
 ## exporter.py — Prometheus Exporter
 
 ### Voraussetzungen
 
-- Python 3.7+
-- MySQL Router mit aktivierter REST API (dateibasiertes Auth-Backend, eingerichtet via `router.sh create-user` oder manuell wie oben beschrieben)
+- Python 3.11+ (`exporter.py` nutzt `datetime.UTC`); das Projekt selbst ist in `pyproject.toml` (`requires-python = ">=3.14"`) und `.python-version` auf Python 3.14 gesetzt, `uv run` verwendet daher 3.14
+- Für Hosts mit Python 2.7.9+ gibt es `exporter_27.py` mit derselben Logik und denselben Variablen
+- MySQL Router mit aktivierter REST API (dateibasiertes Auth-Backend, eingerichtet wie oben beschrieben)
 - Prometheus Pushgateway
 
 ---
@@ -102,15 +101,17 @@ Alle Parameter werden über Environment Variables gesetzt:
 |------------------------|---------------------------|---------------------------------------------------|
 | `ROUTER_URL`           | `https://127.0.0.1:8443`  | MySQL Router REST API Base URL                    |
 | `ROUTER_USER`          | `prometheus`              | HTTP Basic Auth User                              |
-| `ROUTER_PASSWORD`      | —                         | HTTP Basic Auth Passwort (Pflicht)                |
+| `ROUTER_PASSWORD`      | `geheim`                  | HTTP Basic Auth Passwort (immer setzen)           |
 | `ROUTER_TLS_VERIFY`    | `false`                   | TLS-Zertifikat verifizieren (`true`/`false`)      |
-| `PUSHGATEWAY_URL`      | `http://127.0.0.1:9091`   | Prometheus Pushgateway Base URL                   |
+| `PUSHGATEWAY_URL`      | `http://gmk.lan:9091`     | Prometheus Pushgateway Base URL                   |
 | `PUSHGATEWAY_JOB`      | `mysql_router`            | Job-Label im Pushgateway                          |
 | `PUSHGATEWAY_INSTANCE` | Hostname                  | Instance-Label im Pushgateway                     |
 | `PUSHGATEWAY_USER`     | —                         | Basic Auth User für Pushgateway (optional)        |
 | `PUSHGATEWAY_PASSWORD` | —                         | Basic Auth Passwort für Pushgateway (optional)    |
-| `SCRAPE_INTERVAL`      | `15`                      | Sekunden zwischen Scrapes; `0` = One-Shot         |
+| `SCRAPE_INTERVAL`      | `60`                      | Sekunden zwischen Scrapes; `0` = One-Shot         |
 | `LOG_LEVEL`            | `INFO`                    | `DEBUG`, `INFO`, `ERROR`                          |
+
+Der Standard `http://gmk.lan:9091` passt nur zu der Umgebung, für die das Script geschrieben wurde. In eigenen Umgebungen `PUSHGATEWAY_URL` setzen. Der Standard `geheim` für `ROUTER_PASSWORD` ist nur ein Platzhalter; das Passwort immer per Variable setzen.
 
 ---
 
@@ -243,12 +244,12 @@ mysql_router_route_active_connections{route="bootstrap_ro"} 1.0
 
 ```
 mysqlrouter_metriccollector/
-├── router.sh     — MySQL Router Setup als Docker-Container (Bootstrap, Config, Start/Stop)
-├── router.md     — Anleitung für RPM/DEB-Installation: REST API und Exporter-User einrichten
-├── exporter.py   — Prometheus Exporter (einzelne Datei, keine weiteren Module)
-├── crontab.sh    — Cron-Job einrichten / entfernen (minütlicher One-Shot)
-├── spec.md       — Technische Spezifikation
-└── README.md     — Diese Datei
+├── exporter.py     — Prometheus Exporter (einzelne Datei, keine weiteren Module)
+├── exporter_27.py  — gleiche Logik für Python 2.7.9+
+├── crontab.sh      — Cron-Job einrichten / entfernen (minütlicher One-Shot)
+├── dashboards/     — Grafana-Dashboards (mysql-router-overview.json, mysql-router-routes.json)
+├── tests/          — pytest-Tests für exporter.py
+└── README.md       — Diese Datei
 ```
 
 ---
@@ -258,4 +259,4 @@ mysqlrouter_metriccollector/
 - **Keine externen Abhängigkeiten** — ausschließlich Python-Stdlib (`urllib`, `ssl`, `base64`, `json`, `socket`, `logging`)
 - **TLS** — selbstsignierte Zertifikate des Routers werden per Default akzeptiert (`ROUTER_TLS_VERIFY=false`)
 - **Pushgateway-Protokoll** — HTTP PUT auf `/metrics/job/{job}/instance/{instance}`, Content-Type `text/plain; version=0.0.4`
-- **Python-Kompatibilität** — Python 3.7+
+- **Python-Kompatibilität**: `exporter.py` ab Python 3.11, `exporter_27.py` ab Python 2.7.9
